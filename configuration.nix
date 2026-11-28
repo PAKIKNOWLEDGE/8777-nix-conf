@@ -214,6 +214,9 @@
     xautolock # 自劢锁屏
     maim # 截图（命令行）
     i3lock # 锁屏
+    # i3 配置里 `xss-lock -- i3lock` 监听休眠信号来锁屏；缺这个包那行只会
+    # 在启动日志里报 "xss-lock: 未找到命令"，合盖屏保实际从未生效。
+    xss-lock
     xclip # 剪贴板
     i3status-rust # 个人认为 i3status比较乏力 请farris帮个忙吧🦀
     pulseaudio # 提供 pactl FN+fx

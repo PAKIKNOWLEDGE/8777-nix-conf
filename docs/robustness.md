@@ -40,6 +40,37 @@ ly / XFCE / i3 / PipeWire 都在 `configuration.nix`，T430 作为网关时照�
 
 `hosts/ThinkPadX250/hardware.nix` 的 `swapDevices` 是空的，也没有 zram。内存顶满时直接 OOM。
 
+### X250 合盖唤醒卡顿：疑似外置电池 BAT1（2026-11-28 起持续跟踪）
+
+**现象**：合盖唤醒后桌面定格数秒。全量统计 250 次唤醒，236 次 0.17 秒恢复；13 次真实慢样本
+（另有一例是跨启动的时间跳变，数据无效）落在 6.04 / 10.25~10.28 / 20.09 秒，且成段出现：
+10-22~10-30 次次约 10.27 秒，11-11~11-14 又全部 0.17 秒，11-28 复发到 20.09 秒。
+定格期间 `user.slice` 保持冻结，X 日志随后报键盘/触摸板 `SYN_DROPPED`，所以按键真的丢。
+
+**已排除 flake 配置**：最后一次 rebuild 是 10-20 21:48 的 `system-67`，来源提交 `9dbeedd`
+只有一行「加 peazip」；rebuild 生效后 10-21 的 5 次唤醒仍全快；10-20 到 11-11 之间零提交，
+`flake.lock` 7-18 之后未动，内核全程 6.18.38 未变。同一份闭包既能 0.17 秒也能 20 秒，
+所以不是配置，是运行期状态。
+
+**当前判断：外置电池 BAT1（SANYO 45N1775）电量计读数失效。**
+`/sys/class/power_supply/BAT1` 的 `energy` / `energy_full` / `energy_full_design` 全为 0，
+`percentage` 报 0%，但 `voltage` 为 12.27 V 且逐次上升（确实在充电）——电压能读、容量读不出，
+是电量计/SMBus 数据失效的典型样子。对照 BAT0（SONY 45N1111）一切正常：20.17 / 23.2 Wh，
+健康度 86.9%。upowerd 因此每次唤醒都报
+`Battery unit type changed ... likely a firmware or driver issue` 与
+`value "-nan" ... property 'percentage'`（0 当分母）。
+
+**佐证**：这条 `Battery unit type changed` 每个 boot 只出一次，且出现在慢的那几次启动里
+（10-22 那次 boot、10-28 那次 boot、11-28 今天），11-11 那次全程 0.17 秒的启动里没有。
+样本数偏少，属于相关性而非因果。
+
+**已做但未验证的缓解**：`hosts/ThinkPadX250/default.nix` 屏蔽
+`systemd-rfkill.service` 与 `NetworkManager-dispatcher.service`。慢样本里这两个单元各空转约 5 秒，
+且都排在 `user.slice` 解冻之前；屏蔽后构建通过，**运行时效果未实测**。
+
+**确诊与收尾**：取下或换掉 BAT1 再复测唤醒耗时；若恢复正常即可确诊。确诊前不要把上面的屏蔽
+当成已解决问题写进结论。
+
 ### 一台机器要生效三次
 
 系统、用户包、家目录各走各的，互不触发：
